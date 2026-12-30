@@ -1,37 +1,40 @@
-import { FileText, FolderSearch } from "lucide-react";
-import { useWorkspaceStore } from "@/lib/store";
-import { getPath } from "@/lib/utils";
+import { useWorkspace } from "@/lib/store";
+import { pathOf, search } from "@/lib/workspace";
+import { ItemIcon } from "./ItemIcon";
 
-export default function SearchResults() {
-  const { items, searchQuery, select, openFile } = useWorkspaceStore();
-  const query = searchQuery.trim().toLowerCase();
-  const results = query
-    ? items.filter((item) => item.id !== "workspace-root" && item.name.toLowerCase().includes(query))
-    : [];
-
-  if (!query) return null;
-
+export function SearchResults({ query, onOpen }: { query: string; onOpen: (id: string) => void }) {
+  const items = useWorkspace((state) => state.items);
+  const matches = search(items, query);
   return (
-    <div className="search-results">
-      <div className="search-heading">{results.length} result{results.length === 1 ? "" : "s"}</div>
-      {results.length === 0 ? (
-        <div className="empty-search">No matching files or folders.</div>
-      ) : results.map((item) => {
-        const path = getPath(items, item.id);
-        return (
-          <button
-            className="search-result"
-            key={item.id}
-            onClick={() => item.type === "folder" ? select(item.id) : openFile(item.id)}
-          >
-            {item.type === "folder" ? <FolderSearch size={18} /> : <FileText size={18} />}
-            <span>
-              <strong>{item.name}</strong>
-              <small>{path.slice(0, -1).map((p) => p.name).join(" / ")}</small>
-            </span>
-          </button>
-        );
-      })}
-    </div>
+    <>
+      <p role="status" className="px-2 pb-2 text-sm text-white/80">
+        {matches.length === 0
+          ? `Nothing has “${query.trim()}” in its name or text.`
+          : `${matches.length} found`}
+      </p>
+      <ul>
+        {matches.map(({ item, line }) => (
+          <li key={item.id}>
+            <button
+              type="button"
+              onClick={() => onOpen(item.id)}
+              className="flex w-full gap-2 rounded p-2 text-left hover:bg-white/10"
+            >
+              <ItemIcon type={item.type} />
+              <span className="min-w-0">
+                <span className="block truncate">{item.name}</span>
+                <span className="block truncate text-sm text-white/75">
+                  {line ??
+                    `in ${pathOf(items, item.id)
+                      .slice(0, -1)
+                      .map((folder) => folder.name)
+                      .join(" / ")}`}
+                </span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
