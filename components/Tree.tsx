@@ -1,49 +1,58 @@
-import { ChevronRight, FileText, Folder, FolderOpen } from "lucide-react";
-import type { WorkspaceItem } from "@/types/workspace";
-import { getChildren } from "@/lib/utils";
-import { useWorkspaceStore } from "@/lib/store";
+import { ChevronRight } from "lucide-react";
+import { useWorkspace } from "@/lib/store";
+import { childrenOf, findItem, ROOT } from "@/lib/workspace";
+import { ItemIcon } from "./ItemIcon";
 
-function TreeNode({ item, depth }: { item: WorkspaceItem; depth: number }) {
-  const { items, selectedId, expandedIds, select, toggleExpanded, openFile } = useWorkspaceStore();
-  const children = item.type === "folder" ? getChildren(items, item.id) : [];
-  const expanded = expandedIds.includes(item.id);
-
-  const activate = () => {
-    if (item.type === "folder") select(item.id);
-    else openFile(item.id);
-  };
-
+export function Tree({ onOpen }: { onOpen: (id: string) => void }) {
   return (
-    <div>
-      <div
-        className={`tree-row ${selectedId === item.id ? "selected" : ""}`}
-        style={{ paddingLeft: 10 + depth * 17 }}
-        onClick={activate}
-        title={item.name}
-      >
-        {item.type === "folder" ? (
-          <button
-            className="tree-chevron"
-            onClick={(e) => { e.stopPropagation(); toggleExpanded(item.id); }}
-            aria-label={expanded ? "Collapse" : "Expand"}
-          >
-            <ChevronRight size={14} className={expanded ? "rotated" : ""} />
-          </button>
-        ) : <span className="tree-spacer" />}
-        {item.type === "folder"
-          ? expanded ? <FolderOpen size={17} /> : <Folder size={17} />
-          : <FileText size={17} />}
-        <span>{item.name}</span>
-      </div>
-      {item.type === "folder" && expanded && children.map((child) => (
-        <TreeNode key={child.id} item={child} depth={depth + 1} />
-      ))}
-    </div>
+    <ul>
+      <Branch id={ROOT} onOpen={onOpen} />
+    </ul>
   );
 }
 
-export default function Tree() {
-  const { items } = useWorkspaceStore();
-  const root = items.find((item) => item.parentId === null);
-  return root ? <TreeNode item={root} depth={0} /> : null;
+function Branch({ id, onOpen }: { id: string; onOpen: (id: string) => void }) {
+  const { items, openId, expandedIds, toggle } = useWorkspace();
+  const item = findItem(items, id);
+  if (!item) return null;
+  const children = item.type === "folder" ? childrenOf(items, id) : [];
+  const expanded = expandedIds.includes(id);
+  return (
+    <li>
+      <div className={`flex items-center rounded ${id === openId ? "bg-white/20" : "hover:bg-white/10"}`}>
+        {children.length > 0 ? (
+          <button
+            type="button"
+            aria-label={`Contents of ${item.name}`}
+            aria-expanded={expanded}
+            onClick={() => toggle(id)}
+            className="grid size-9 shrink-0 place-items-center rounded"
+          >
+            <ChevronRight
+              aria-hidden
+              className={`size-4 transition-transform ${expanded ? "rotate-90" : ""}`}
+            />
+          </button>
+        ) : (
+          <span className="w-9 shrink-0" />
+        )}
+        <button
+          type="button"
+          aria-current={id === openId || undefined}
+          onClick={() => onOpen(id)}
+          className="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded pr-2 text-left"
+        >
+          <ItemIcon type={item.type} />
+          <span className="truncate">{item.name}</span>
+        </button>
+      </div>
+      {expanded && children.length > 0 && (
+        <ul className="ml-4">
+          {children.map((child) => (
+            <Branch key={child.id} id={child.id} onOpen={onOpen} />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
 }
